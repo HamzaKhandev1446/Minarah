@@ -70,6 +70,8 @@ export function MosqueBoard({
             </a>
             <h2>{mosque.name}</h2>
           </div>
+          {mosque.displayHeading && <p>{mosque.displayHeading}</p>}
+          {mosque.sect && <p>{mosque.sect}{mosque.subSect ? ` · ${mosque.subSect}` : ""}</p>}
           {result.distanceMeters !== null && (
             <p>
               {`${result.distanceMeters < 1000 ? `${Math.round(result.distanceMeters)} m` : `${(result.distanceMeters / 1000).toFixed(1)} km`} away`}

@@ -67,6 +67,7 @@ beforeAll(async () => {
     "202609090005_registration_moderators.sql",
     "202609090006_registration_classification.sql",
     "202609160007_ongoing_schedules.sql",
+    "202611190009_mosque_team_management.sql",
   ])
     await db.exec(await readFile(`supabase/migrations/${file}`, "utf8"));
   await db.exec(await readFile("supabase/seed.sql", "utf8"));
@@ -84,6 +85,69 @@ afterAll(async () => {
 });
 
 describe("migrations, PostGIS and row-level security", () => {
+  it("manages associate lifecycle with scoped authority, limits, revocation and immutable audit", async () => {
+    const owner = "81000000-0000-4000-8000-000000000001";
+    const associate = "81000000-0000-4000-8000-000000000002";
+    const other = "81000000-0000-4000-8000-000000000003";
+    const editor = "81000000-0000-4000-8000-000000000004";
+    const target = "81000000-0000-4000-8000-000000000005";
+    for (const [id,email] of [[owner,"team-owner@example.test"],[associate,"team-associate@example.test"],[other,"team-other@example.test"],[editor,"team-editor@example.test"]]) {
+      await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())",[id,email]);
+    }
+    await db.query("insert into public.mosques(id,slug,name,address_line,city,country_code,latitude,longitude,timezone,verification_status) values($1,'team-test','Team test','Test address','Test','PK',10,20,'Asia/Karachi','unverified')",[target]);
+    await db.query("insert into public.mosque_members(mosque_id,user_id,role) values($1,$2,'owner'),($1,$3,'editor')",[target,owner,editor]);
+    const nominate = (email:string) => db.query<{ id:string }>("select public.nominate_mosque_associate($1,'Associate',$2) as id",[target,email]);
+    for (const user of [stranger, editor]) await asRole("authenticated",user,async()=>{
+      await expect(nominate("team-associate@example.test")).rejects.toThrow("owner or administrator");
+    });
+    await asRole("anon",null,async()=>{
+      await expect(nominate("team-associate@example.test")).rejects.toThrow("permission denied");
+    });
+    let invitation = "";
+    let second = "";
+    await asRole("authenticated",owner,async()=>{
+      await expect(nominate("team-owner@example.test")).rejects.toThrow("already has");
+      invitation=(await nominate("TEAM-ASSOCIATE@example.test")).rows[0]!.id;
+      await expect(nominate("team-associate@example.test")).rejects.toThrow("already nominated");
+      second=(await nominate("team-other@example.test")).rows[0]!.id;
+      await expect(nominate("third@example.test")).rejects.toThrow("Two associate limit");
+    });
+    await asRole("authenticated",other,async()=>{
+      await expect(db.query("select public.accept_moderator_nomination($1)",[invitation])).rejects.toThrow("unavailable");
+      expect((await db.query("select * from public.mosque_team_audit where mosque_id=$1",[target])).rows).toHaveLength(0);
+    });
+    await db.query("update auth.users set email_confirmed_at=null where id=$1",[associate]);
+    await asRole("authenticated",associate,async()=>{
+      await expect(db.query("select public.accept_moderator_nomination($1)",[invitation])).rejects.toThrow("Confirmed");
+    });
+    await db.query("update auth.users set email_confirmed_at=now() where id=$1",[associate]);
+    await asRole("authenticated",associate,async()=>{
+      await db.query("select public.accept_moderator_nomination($1)",[invitation]);
+      expect((await db.query<{allowed:boolean}>("select public.can_edit_timetable($1) as allowed",[target])).rows[0]!.allowed).toBe(true);
+      await expect(nominate("third@example.test")).rejects.toThrow("owner or administrator");
+      await expect(db.query("update public.mosque_members set role='owner' where user_id=$1",[associate])).rejects.toThrow("permission denied");
+    });
+    await asRole("authenticated",owner,async()=>{
+      await expect(db.query("select public.remove_mosque_associate($1,$2)",[mosque,invitation])).rejects.toThrow();
+      await db.query("select public.remove_mosque_associate($1,$2)",[target,invitation]);
+      await expect(db.query("select public.remove_mosque_associate($1,$2)",[target,invitation])).rejects.toThrow("reload");
+      invitation=(await nominate("team-associate@example.test")).rows[0]!.id;
+      await db.query("select public.remove_mosque_associate($1,$2)",[target,second]);
+      await expect(db.query("delete from public.mosque_team_audit where mosque_id=$1",[target])).rejects.toThrow("permission denied");
+    });
+    await asRole("authenticated",associate,async()=>{
+      expect((await db.query<{allowed:boolean}>("select public.can_edit_timetable($1) as allowed",[target])).rows[0]!.allowed).toBe(false);
+      await expect(saveDraft(target)).rejects.toThrow("Active mosque membership");
+      await db.query("select public.accept_moderator_nomination($1)",[invitation]);
+      expect((await db.query<{allowed:boolean}>("select public.can_edit_timetable($1) as allowed",[target])).rows[0]!.allowed).toBe(true);
+    });
+    await asRole("authenticated",owner,async()=>{
+      await expect(db.query("select public.revoke_mosque_associate($1,$2)",[target,editor])).rejects.toThrow("Active associate not found");
+      await db.query("select public.revoke_mosque_associate($1,$2)",[target,associate]);
+      expect((await db.query("select action from public.mosque_team_audit where mosque_id=$1",[target])).rows).toHaveLength(8);
+    });
+    expect((await db.query("select role,status from public.mosque_members where mosque_id=$1 and user_id=$2",[target,editor])).rows).toEqual([{role:"editor",status:"active"}]);
+  });
   it("reviews representatives, activates two confirmed nominees, and restricts moderators to daily-time drafts", async () => {
     const owner = "70000000-0000-4000-8000-000000000001";
     const mod = "70000000-0000-4000-8000-000000000002";

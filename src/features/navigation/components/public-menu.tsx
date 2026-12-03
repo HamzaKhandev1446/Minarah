@@ -88,8 +88,8 @@ export function PublicMenu({
             <Link href="/auth/login" onClick={() => dialog.current?.close()}>
               <MenuRow
                 icon="user"
-                title="Login / Register"
-                description="Your account and mosque management"
+                title="Imam / associate login"
+                description="Manage your mosque’s Jamaat times"
               />
             </Link>
             <Link

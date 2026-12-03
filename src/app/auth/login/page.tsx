@@ -12,6 +12,7 @@ export default async function Login({
   return (
     <main id="main" className="detail-shell">
       <h1>Mosque administration</h1>
+      <p>Imam and associate sign-in</p>
       <p>
         Sign in to manage a mosque you’re authorized to represent. You never
         need an account to browse or follow a mosque.
@@ -23,6 +24,7 @@ export default async function Login({
         </p>
       )}
       <AuthForm configured={configured} />
+      <p>New imam or representative? Create and confirm your account, then find your mosque and submit a claim for review. Associates should use the email nominated by their mosque and accept access from My mosques.</p>
       {error === "confirmation" && (
         <p role="alert" className="notice error">
           This confirmation link could not be used. It may have expired or

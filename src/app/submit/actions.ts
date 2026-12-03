@@ -40,7 +40,7 @@ export async function submitMosque(
       };
     const representative = registrationSchema.safeParse({
       ...values,
-      moderators: [1, 2]
+      moderators: [1, 2, 3]
         .map((index) => ({
           name: values[`moderatorName${index}`],
           email: values[`moderatorEmail${index}`],

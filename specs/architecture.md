@@ -1,5 +1,19 @@
 # Architecture and accepted decisions
 
+## ARC-14 — Free pilot and provider exit direction (November 19)
+
+The user's $0 recurring pilot constraint changes the planned exit target from AWS RDS to Neon Free PostgreSQL/PostGIS. Retain the modular Next.js application, portable SQL, mosque/user UUIDs, transactional audit publication and both server/database authorization. Replace Supabase-specific reads, mutations, authentication and jobs in stages; proposed identity implementation is application-hosted Better Auth with a separate stable domain user mapping, subject to a tested compatibility/migration spike. Keep the existing production origin for local favourites continuity. Vercel Hobby eligibility and free email/independent backup arrangements are release dependencies, not assumptions.
+
+The [free-platform migration plan](free-platform-migration-plan.md) owns sequencing, quota controls and acceptance. No paid upgrade, new service or cutover has occurred. Free-tier quotas and sleep must be measured; the earlier paid availability/recovery objectives are superseded by explicitly qualified pilot objectives. Restore the existing two mosques through [the recovery runbook](../docs/two-mosque-recovery.md); no silent synthetic fallback, guessed UUIDs or republishing historical scripts as newly verified times. The current Supabase runtime remains until its replacement passes release acceptance.
+
+## ARC-13 — developer-owned platform and operational boundaries (November 5)
+
+Adopt the [platform roadmap](platform-roadmap.md) and [operations runbook](../docs/operations.md). Keep a modular Next.js/TypeScript application over PostgreSQL/PostGIS. SQL migrations, RLS, transactional publication and UUID/audit continuity remain application-owned contracts. Supabase remains the current provider; a future managed-PostgreSQL exit requires explicit identity, role and migration compatibility work. No provider cutover is implied by extracting a repository.
+
+`server/mosques.ts` selects explicit demo or live reads. Live reads now use `PublicDirectoryRepository`, implemented by the Supabase adapter; public client SDK/configuration, schema mapping and network policy live there. The adapter uses one 10-second deadline for the entire lookup and disables automatic SDK retries. Empty followed-ID selections require no provider connection. Authenticated mutation/identity boundaries remain future work.
+
+Operational events may add allowlisted failure reason/stage fields. Raw errors, query values, IDs and secrets are never serialized. Runtime preflight uses Next environment precedence; a separate doctor performs read-only dependency checks. `/api/health/live` checks process liveness only. Favourites retain their browser IDs when data is unavailable and distinguish failure/missing results from an empty selection. See acceptance [020](features/020-platform-foundation.md).
+
 ## ARC-12 — feature ownership and regression baseline (September 18)
 
 Feature UI lives in `src/features/{discovery,locations,maps,navigation,installation,onboarding,administration,account}`. Routes remain in `src/app`; shared primitives and transient public context remain in `src/components`. See [feature ownership](../src/features/README.md). Direct module imports preserve client/server boundaries; no barrels mix database repositories into client bundles. Existing explicitly marked server actions remain the mutation interface, with unchanged authorization and transactional SQL.

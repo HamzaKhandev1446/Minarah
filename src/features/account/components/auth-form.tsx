@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { GoogleSignIn } from "./google-sign-in";
 import { useActionState, useState } from "react";
 import { authenticate } from "@/app/auth/actions";
 export function AuthForm({
@@ -13,7 +15,7 @@ export function AuthForm({
   });
   const [intent, setIntent] = useState<"register" | "login">("register");
   return (
-    <form action={action} className="form-stack">
+    <><GoogleSignIn configured={configured} next={next} /><details><summary>Use an email and password</summary><form action={action} className="form-stack">
       {next && <input type="hidden" name="next" value={next} />}
       {next && (
         <div className="account-tabs">
@@ -116,6 +118,7 @@ export function AuthForm({
         </div>
       )}
       <p role="status">{state.message}</p>
-    </form>
+      <Link href="/auth/forgot-password">Forgot password?</Link>
+    </form></details></>
   );
 }

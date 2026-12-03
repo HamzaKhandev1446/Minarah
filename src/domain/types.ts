@@ -9,6 +9,9 @@ export interface Mosque {
   id: string;
   slug: string;
   name: string;
+  displayHeading?: string;
+  sect?: string;
+  subSect?: string;
   addressLine: string;
   locality: string;
   city: string;

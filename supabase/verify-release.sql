@@ -19,7 +19,11 @@ begin
     'public.review_mosque_registration(uuid,boolean)',
     'public.can_edit_timetable(uuid)',
     'public.pending_moderator_nominations()',
-    'public.accept_moderator_nomination(uuid)'
+    'public.accept_moderator_nomination(uuid)',
+    'public.can_manage_mosque_team(uuid)',
+    'public.nominate_mosque_associate(uuid,text,text)',
+    'public.remove_mosque_associate(uuid,uuid)',
+    'public.revoke_mosque_associate(uuid,uuid)'
   ] loop
     if to_regprocedure(signature) is null then raise exception 'Missing required function: %', signature; end if;
   end loop;
@@ -28,7 +32,7 @@ begin
     'jamaat_schedules', 'jamaat_schedule_entries', 'jumuah_sessions',
     'schedule_overrides', 'schedule_change_log', 'mosque_claims',
     'mosque_submissions', 'mosque_qr_codes', 'mosque_registrations',
-    'mosque_moderator_nominations'
+    'mosque_moderator_nominations', 'mosque_team_audit'
   ] loop
     if not exists(select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and c.relname = table_name and c.relrowsecurity)

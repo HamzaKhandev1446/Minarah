@@ -40,14 +40,18 @@ it.each(["bad", '{"x":4}', `{"${a}":-1}`, `{"${a}":1000001}`])(
   "ignores malformed ranking %s",
   (raw) => expect(parseOpens(raw)).toEqual({}),
 );
-it("moderators can edit but cannot publish or view QR", () => {
+it("associates follow explicit edit/publication permissions and cannot manage QR", () => {
   const member = {
     userId: a,
     mosqueId: b,
     role: "moderator" as const,
+    canEditTimes: true,
+    canPublishTimes: false,
     status: "active" as const,
   };
   expect(canManageMosque(a, b, member, "edit_schedule")).toBe(true);
   expect(canManageMosque(a, b, member, "publish_schedule")).toBe(false);
   expect(canManageMosque(a, b, member, "view_qr")).toBe(false);
+  expect(canManageMosque(a, b, { ...member, canPublishTimes: true }, "publish_schedule")).toBe(true);
+  expect(canManageMosque(a, b, { ...member, canEditTimes: false, canPublishTimes: true }, "publish_schedule")).toBe(false);
 });

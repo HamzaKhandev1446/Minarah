@@ -237,20 +237,20 @@ export function SubmissionForm({
             />
           </label>
           <details className="optional-section">
-            <summary>Add moderators (optional)</summary>
+            <summary>Add associates (optional)</summary>
             <p>
-              Nominate up to two people to update daily prayer times. Each
-              confirms their own account and accepts after review. You keep
-              publication rights.
+              Nominate up to three people to edit and publish prayer times. Each
+              confirms their own account and accepts after review. You can change
+              their permissions or remove access from Manage associates.
             </p>
-            {[1, 2].map((index) => (
+            {[1, 2, 3].map((index) => (
               <div key={index}>
                 <label>
-                  Moderator {index} name
+                  Associate {index} name
                   <input name={`moderatorName${index}`} maxLength={120} />
                 </label>
                 <label>
-                  Moderator {index} email
+                  Associate {index} email
                   <input
                     name={`moderatorEmail${index}`}
                     type="email"

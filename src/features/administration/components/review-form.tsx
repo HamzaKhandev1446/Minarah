@@ -29,7 +29,7 @@ export function ReviewForm({
         {kind === "claim"
           ? "Approval grants management access and verifies the mosque. Confirm the claimant’s authority first."
           : kind === "registration"
-            ? "Confirm the representative’s authority. Approval verifies the mosque, grants owner access and makes the two limited moderator nominations available for acceptance."
+            ? "Confirm the representative’s authority. Approval verifies the mosque, grants owner access and makes up to three associate nominations available for acceptance. Associates initially have timetable editing and publication rights."
             : "Approval adds an unverified public mosque. It grants no management access."}
       </p>
       <div className="actions">

@@ -53,7 +53,7 @@ export const registrationSchema = z
             .transform((value) => value.toLowerCase()),
         }),
       )
-      .max(2),
+      .max(3),
   })
   .refine(
     (value) =>

@@ -8,7 +8,7 @@ export default async function Admin() {
   const { db, user } = await requireUser();
   const { data, error } = await db
     .from("mosque_members")
-    .select("role,mosques(id,name,slug)")
+    .select("role,can_edit_times,can_publish_times,mosques(id,name,slug)")
     .eq("user_id", user.id)
     .eq("status", "active");
   if (error) throw new Error("Your authorized mosques could not be loaded.");
@@ -16,6 +16,8 @@ export default async function Admin() {
     .array(
       z.object({
         role: z.string(),
+        can_edit_times: z.boolean(),
+        can_publish_times: z.boolean(),
         mosques: z
           .object({ id: z.uuid(), name: z.string(), slug: z.string() })
           .nullable(),
@@ -32,6 +34,7 @@ export default async function Admin() {
   return (
     <main id="main" className="directory-shell">
       <h1>My mosques</h1>
+      <p>Imams and associates update Jamaat times according to their assigned permissions. Only the imam or reviewed administrator manages mosque details and associates.</p>
       <p>Signed in as {user.email}</p>
       {nominationsResult.error && (
         <p role="alert">
@@ -42,8 +45,7 @@ export default async function Admin() {
         <section className="notice" key={nomination.id}>
           <h2>{nomination.mosque_name}</h2>
           <p>
-            You have been nominated to edit daily prayer-time drafts. The owner
-            publishes changes.
+            You have been nominated as an associate. After acceptance, your imam controls your timetable editing and publication rights.
           </p>
           <NominationForm id={nomination.id} />
         </section>
@@ -58,6 +60,7 @@ export default async function Admin() {
           </Link>
         )}
         <Link href="/claims">My claims</Link>
+        <Link href="/auth/forgot-password">Reset password</Link>
       </div>
       {!memberships.length && (
         <p className="notice">
@@ -71,15 +74,16 @@ export default async function Admin() {
             item.mosques && (
               <article key={item.mosques.id}>
                 <h2>{item.mosques.name}</h2>
-                <p>{item.role}</p>
-                <Link className="button" href={`/admin/${item.mosques.id}`}>
+                <p>{item.role === "moderator" ? `Associate · ${!item.can_edit_times ? "editing disabled" : item.can_publish_times ? "edit and publish times" : "draft editing only"}` : item.role === "owner" ? "Imam / representative · owner" : item.role}</p>
+                {(item.role !== "moderator" || item.can_edit_times) && <Link className="button" href={`/admin/${item.mosques.id}`}>
                   Manage schedule
-                </Link>{" "}
+                </Link>}{" "}
                 {item.role !== "moderator" && (
                   <Link href={`/admin/${item.mosques.id}/qr`}>
                     View Mosque QR
                   </Link>
                 )}
+                {["owner", "admin"].includes(item.role) && <p><Link href={`/admin/${item.mosques.id}/team`}>Manage associates</Link></p>}
               </article>
             ),
         )}

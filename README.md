@@ -4,13 +4,15 @@ For spec-driven development, start with [specs/README.md](specs/README.md) and [
 
 Mosque-published Jamaat information. Phase 1 connects a mosque's published schedule with the people who follow it. Calculated prayer beginning times are never substituted for Jamaat times.
 
-## Current milestone
+## Current engineering direction
 
-Local work now uses MapLibre/OpenFreeMap with no map key. Run `npm run dev` or `npm run build` so the matching map worker assets are prepared automatically. The older deployment notes below describe the previous release. See [OpenFreeMap](specs/features/014-openfreemap.md). The two requested Parsa Citi records are prepared in `supabase/add-parsa-citi-mosques.sql`, awaiting privileged SQL execution; no published times are invented.
+Follow the [product/platform roadmap](specs/platform-roadmap.md) and [developer operations runbook](docs/operations.md). The first increment adds runtime/environment preflight, a read-only doctor, public database adapter boundaries, actionable safe diagnostics and favourites failure states. PostgreSQL/PostGIS remains the database; hosted recovery and any provider migration require separate operational verification. See [current evidence](specs/STATUS.md).
+
+Public navigation uses Nearby and Favourites with MapLibre/OpenFreeMap (no map key). `npm run dev` and `npm run build` prepare matching map worker assets automatically. Favourites are explicit device-local mosque UUIDs; they are not synchronized accounts or a permanent schedule cache. Pilot imports describe Parsa Citi Block A and Block G. Historical September checks found both publicly readable, but that is not proof of current availability; do not rerun inserts as an outage fix.
 
 Use `hamzakhan.dev1446@gmail.com` for project services and deployment. Verify the authenticated account and project ownership before changing hosted resources.
 
-The app is deployed at **[minarah-seven.vercel.app](https://minarah-seven.vercel.app)**. Home and PWA launch open the map, including before any search results exist. Search returns registered mosque markers and separately labelled map-provider places; either can be saved in Following. Registered mosque boards show published times. Map & discover uses Leaflet/OpenStreetMap; directions open Google Maps. See [Following, maps and registration](specs/features/010-following-maps-registration.md).
+The recorded production URL is **[minarah-seven.vercel.app](https://minarah-seven.vercel.app)**. Home/PWA opens the Nearby map; registered mosque boards show published times. Directions open Google Maps. Map-provider geography/search never supplies Jamaat times. See [public mobile behavior](specs/features/011-public-mobile.md).
 
 Register your mosque is the entry to representative registration, existing-mosque claims, directory submissions and management. The fifth migration, `202609090005_registration_moderators.sql`, enables reviewed owner registration and two confirmed moderator nominations. Moderators can save daily-time drafts for an existing period; managers publish. Nominees accept from their signed-in dashboard; no invitation email is sent. Registration opens a location-first flow: search, current location, draggable pin or manual coordinates; confirm location, create an account/sign in, then enter representative and mosque details. The sixth migration stores representative-supplied sect and optional sub-sect privately for review. The map and account steps work before schema setup; final submission remains unavailable until both migrations are connected. Apply these versioned migrations to an existing project; never rerun `setup.sql` there.
 
@@ -28,14 +30,16 @@ The quality workflow runs on pull requests and main/master pushes. It does not d
 
 ## Local commands
 
-Use Node **22.12+ (22 LTS)** or Node 24+; `.nvmrc` selects 22. The existing machine's Node 20 is below the dependency requirement. No global runtime changes are required to use a compatible Node installation.
+Use a patched **Node 24.x** runtime; `.nvmrc` selects 24. Node 22.12+ on the 22 line is temporarily supported. Unsupported major versions are rejected by npm engine enforcement and startup preflight. Use the same runtime for installation, build and server startup.
 
 ```sh
 npm ci
+npm run doctor -- --offline
+npm run doctor
 npm run dev
 ```
 
-Open `http://localhost:3000` for the live directory. To explore without credentials, open `http://localhost:3000/?mode=demo`, choose **Map & discover**, then **Try sample location** or search **Cedar** / **Karachi**. Demo mosque details preserve `?mode=demo`. Demo and live follows use separate storage keys, and live failures never fall back to samples.
+Configure `.env.local` from `.env.example` before doctor checks. Doctor reports failures without starting a server; `--offline` validates configuration only. Open `http://localhost:3000` for the live directory. To explore without credentials, open `http://localhost:3000/?mode=demo`, choose **Try sample location** or search **Cedar** / **Karachi**. Demo mosque details preserve `?mode=demo`. Demo and live follows use separate storage keys, and live failures never fall back to samples. Full setup, local database and outage instructions are in [operations](docs/operations.md).
 
 ```sh
 npm run format:check
@@ -54,7 +58,7 @@ Browser checks run separately with `npm run build` followed by `npm run test:e2e
 
 ## Supabase setup
 
-Apply all seven versioned migrations in order, through `202609160007_ongoing_schedules.sql`, before using the complete application. Timetables now stay active until changed; no end date is required in the editor. Publishing updates Last published while draft saves do not. For the supplied Block G times, run `supabase/publish-parsa-citi-block-g-times.sql` as the database owner after migrations and the mosque location import. `/api/discovery` accepts bounded POST requests so visitor coordinates stay out of URL query strings. Application code does not persist or log those coordinates; configure hosting observability not to capture request bodies containing location data.
+Apply versioned migrations in order. Core timetables require migrations through `202609160007_ongoing_schedules.sql`; the eighth migration, `202609190008_device_push.sql`, adds optional push storage. Push delivery also needs explicit sender/key configuration and verification. Timetables stay active until changed; no end date is required in the editor. Publishing updates Last published while draft saves do not. Pilot publication scripts target their respective Block A/G slugs and should be run only as a deliberate operator data update. `/api/discovery` uses bounded POST requests so visitor coordinates stay out of URL query strings. Application code does not persist or log those coordinates; configure hosting observability to exclude location request bodies.
 
 Local Supabase requires Docker. Start Docker, then:
 
@@ -65,7 +69,7 @@ npm run db:reset
 
 The reset command destroys **local development** database data and rebuilds migrations plus fictional seed data. Do not use it against production.
 
-Copy `.env.example` to `.env.local`, then fill `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the local CLI output or your Supabase project's Connect dialog. Configure the canonical public URL before QR poster generation. Never put service-role/secret keys in public variables. No service-role key is needed by the current application code.
+Copy `.env.example` to `.env.local`, then fill `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the local CLI output or your Supabase project's Connect dialog. Configure the canonical public URL before QR poster generation. Never put service-role/secret keys in public variables. Public directory and normal authenticated workflows do not need a service-role key; optional background push has separate server-only requirements in [its setup guide](docs/background-notifications.md).
 
 For hosted infrastructure, apply versioned migrations through your normal Supabase migration workflow. **Do not apply `supabase/seed.sql` to production.** Configure auth's Site URL and permitted callback URL for the actual deployment. Read-only hosted public connectivity has passed; hosted authenticated workflows remain unverified.
 

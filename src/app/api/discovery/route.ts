@@ -40,7 +40,16 @@ export async function POST(request: Request) {
         { error: "Request is too large." },
         { status: 413, headers },
       );
-    const parsed = requestSchema.safeParse(JSON.parse(body));
+    let payload: unknown;
+    try {
+      payload = JSON.parse(body);
+    } catch {
+      return Response.json(
+        { error: "Invalid request." },
+        { status: 400, headers },
+      );
+    }
+    const parsed = requestSchema.safeParse(payload);
     if (!parsed.success)
       return Response.json(
         {
@@ -53,12 +62,12 @@ export async function POST(request: Request) {
       { headers },
     );
   } catch (error) {
-    if (error instanceof SyntaxError)
-      return Response.json(
-        { error: "Invalid request." },
-        { status: 400, headers },
-      );
-    const reference = reportOperationalEvent("discovery_unavailable");
+    const reference = reportOperationalEvent(
+      "discovery_unavailable",
+      error instanceof DirectoryUnavailable
+        ? { reason: error.reason, stage: error.stage }
+        : undefined,
+    );
     return Response.json(
       {
         error:

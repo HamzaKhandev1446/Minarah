@@ -4,11 +4,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.12.0 <23 || >=24.0.0"
+    "node": ">=22.12.0 <23 || >=24.0.0 <25"
   },
   "scripts": {
-    "predev": "node scripts/prepare-map-worker.mjs",
-    "prebuild": "node scripts/prepare-map-worker.mjs",
+    "predev": "node scripts/preflight.mjs && node scripts/prepare-map-worker.mjs",
+    "prebuild": "node scripts/preflight.mjs --production && node scripts/prepare-map-worker.mjs",
+    "prestart": "node scripts/preflight.mjs --production",
+    "doctor": "node scripts/doctor.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -30,6 +32,7 @@
     "db:types": "supabase gen types typescript --local > src/lib/supabase/database.generated.ts"
   },
   "dependencies": {
+    "@next/env": "16.3.4",
     "@js-temporal/polyfill": "0.5.1",
     "@supabase/ssr": "0.12.6",
     "@supabase/supabase-js": "2.116.0",

@@ -21,6 +21,10 @@ export default async function ManageMosque({
   if (permissionError)
     throw new Error("Your timetable permissions could not be loaded.");
   const limited = canManage !== true;
+  const publication = await db.rpc("can_publish_timetable", { target_mosque: mosqueId });
+  if (publication.error && publication.error.code !== "PGRST202") throw new Error("Publication permission could not be loaded.");
+  const canPublish = publication.error ? !limited : publication.data === true;
+  const { data: canManageTeam } = await db.rpc("can_manage_mosque_team", { target_mosque: mosqueId });
   const { data: mosqueData, error: mosqueError } = await db
     .from("mosques")
     .select("name,slug,timezone")
@@ -92,8 +96,10 @@ export default async function ManageMosque({
       </p>
       <div className="actions">
         <Link href={`/mosques/${mosque.slug}`}>Public mosque page</Link>
+        {canManageTeam === true && <Link href={`/admin/${mosqueId}/team`}>Manage associates</Link>}
+        {canManageTeam === true && <Link href={`/admin/${mosqueId}/settings`}>Mosque details and deletion</Link>}
         {!limited && <Link href={`/admin/${mosqueId}/qr`}>View Mosque QR</Link>}
-        {!limited && (
+        {(
           <Link
             className="button secondary"
             href={`/admin/${mosqueId}?schedule=new`}
@@ -102,6 +108,11 @@ export default async function ManageMosque({
           </Link>
         )}
       </div>
+      {schedules.some(s => s.status === "draft") && <section className="notice" aria-labelledby="drafts-title">
+        <h2 id="drafts-title">Private drafts awaiting review</h2>
+        <p>Saving a draft does not change the public timetable. Open a draft to review its times before publication.</p>
+        <ul>{schedules.filter(s => s.status === "draft").map(s => <li key={s.id}><Link href={`/admin/${mosqueId}?schedule=${s.id}`}>Review draft starting {s.effectiveFrom} · revision {s.revision}</Link></li>)}</ul>
+      </section>}
       <details>
         <summary>Choose a schedule or draft</summary>
         <ul>
@@ -118,11 +129,12 @@ export default async function ManageMosque({
         </ul>
       </details>
       <ScheduleEditor
-        key={initial?.id ?? "new"}
+        key={`${mosqueId}:${selected ?? "current"}`}
         mosqueId={mosqueId}
         initial={initial}
         localDate={date}
-        limited={limited}
+        limited={publication.error?.code === "PGRST202" && limited}
+        canPublish={canPublish}
       />
       <h2>Publication history</h2>
       {!audit.length && <p>No publication changes recorded yet.</p>}

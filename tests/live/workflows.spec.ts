@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 
 async function login(page: Page, role: "MEMBER" | "PLATFORM") {
   await page.goto("/auth/login");
+  await page.getByText("Use an email and password", { exact: true }).click();
   await page
     .getByLabel("Email", { exact: true })
     .fill(process.env[`MINARAH_E2E_${role}_EMAIL`]!);
@@ -24,8 +25,6 @@ test("staging submission, claim approval, private draft and published 20:45 Isha
   const member = await memberContext.newPage();
   const platform = await platformContext.newPage();
   const name = `TEST ONLY no prayer attendance ${randomUUID()}`;
-  const today = new Date().toISOString().slice(0, 10);
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   try {
     await login(member, "MEMBER");
     await login(platform, "PLATFORM");
@@ -56,13 +55,12 @@ test("staging submission, claim approval, private draft and published 20:45 Isha
     await expect(submission).toHaveCount(0);
 
     await visitor.goto("/?view=map");
-    await visitor.getByLabel("Search by mosque name or city").fill(name);
+    await visitor
+      .getByRole("searchbox", { name: "Search mosque or area" })
+      .fill(name);
     await visitor.getByRole("button", { name: "Search", exact: true }).click();
     await visitor
-      .getByRole("button", { name: `Open ${name} timetable`, exact: true })
-      .click();
-    await visitor
-      .getByRole("link", { name: "Mosque details & directions", exact: true })
+      .getByRole("link", { name: "View mosque", exact: true })
       .click();
     const publicPath = new URL(visitor.url()).pathname;
     await member.goto(`${publicPath}/claim`);
@@ -105,8 +103,6 @@ test("staging submission, claim approval, private draft and published 20:45 Isha
       member.getByRole("listitem").filter({ hasText: name }),
     ).toContainText("approved");
     await member.goto(`/admin/${mosqueId}`);
-    await member.getByLabel("From", { exact: true }).fill(today);
-    await member.getByLabel("Through", { exact: true }).fill(tomorrow);
     for (const [prayer, value] of [
       ["Fajr", "05:30"],
       ["Dhuhr", "13:15"],
@@ -124,8 +120,17 @@ test("staging submission, claim approval, private draft and published 20:45 Isha
     await visitor.reload();
     await expect(visitor.getByText("8:30 PM", { exact: true })).toHaveCount(0);
     await member
-      .getByRole("button", { name: "Publish Changes", exact: true })
+      .getByRole("button", { name: "Preview & publish", exact: true })
       .click();
+    await expect(
+      member.getByRole("heading", { name: "Review your Jamaat times" }),
+    ).toBeVisible();
+    await member
+      .getByRole("button", { name: "Confirm publication", exact: true })
+      .click();
+    await expect(member.getByRole("status")).toContainText(
+      "Published successfully",
+    );
     await expect
       .poll(async () => {
         await visitor.reload();
@@ -134,8 +139,14 @@ test("staging submission, claim approval, private draft and published 20:45 Isha
       .toBeGreaterThan(0);
     await member.getByLabel("Isha", { exact: true }).fill("20:45");
     await member
-      .getByRole("button", { name: "Publish Changes", exact: true })
+      .getByRole("button", { name: "Preview & publish", exact: true })
       .click();
+    await member
+      .getByRole("button", { name: "Confirm publication", exact: true })
+      .click();
+    await expect(member.getByRole("status")).toContainText(
+      "Published successfully",
+    );
     await expect
       .poll(async () => {
         await visitor.reload();

@@ -21,6 +21,7 @@ import {
 } from "@/lib/saved-addresses";
 import { NearbyMosqueList } from "./nearby-mosque-list";
 import { JamaatPreview } from "./jamaat-preview";
+import { FavouritesStatus } from "./favourites-status";
 const EMPTY: MosqueResult[] = [];
 export function PublicExperience({
   mode,
@@ -31,7 +32,12 @@ export function PublicExperience({
   initialNow: string;
   initialView?: "map" | "following";
 }) {
-  const [tab, setTab] = useState(initialView);
+  const [tab, setTabState] = useState(initialView);
+  const activeTab = useRef(initialView);
+  function setTab(next: "map" | "following") {
+    activeTab.current = next;
+    setTabState(next);
+  }
   const [text, setText] = useState("");
   const {
     data,
@@ -85,7 +91,7 @@ export function PublicExperience({
         setPrompt(false);
         const next: DiscoveryQuery = { kind: "nearby", ...coordinates };
         nearbyQuery.current = next;
-        if (initialView === "map") void load(next);
+        if (activeTab.current === "map") void load(next);
       };
       if (home) {
         apply(
@@ -131,7 +137,10 @@ export function PublicExperience({
     };
     const timer = setTimeout(() => void restore(), 0);
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) void restore();
+      if (!event.persisted) return;
+      if (activeTab.current === "following") {
+        if (query.current?.kind === "followed") void load(query.current, true);
+      } else void restore();
     };
     window.addEventListener("pageshow", onPageShow);
     return () => {
@@ -139,7 +148,7 @@ export function PublicExperience({
       clearTimeout(timer);
       window.removeEventListener("pageshow", onPageShow);
     };
-  }, [initialView, load, setPosition]);
+  }, [initialView, load, setPosition, query]);
   useEffect(() => {
     const refresh = () => {
       if (query.current && document.visibilityState === "visible")
@@ -454,7 +463,15 @@ export function PublicExperience({
               mode={mode}
             />
           ))}
-          {!busy && !error && results.length === 0 && (
+          <FavouritesStatus
+            savedCount={ids.length}
+            loadedCount={results.length}
+            busy={
+              busy || query.current?.kind !== "followed" || (!data && !error)
+            }
+            error={error}
+          />
+          {!busy && !error && ids.length === 0 && (
             <div className="public-empty">
               <UiIcon name="heart" size={32} />
               <h2>Your mosques, saved here.</h2>
